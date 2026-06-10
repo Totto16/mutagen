@@ -424,8 +424,10 @@ class MP4Tags(DictProxy, Tags):
         try:
             path = atoms.path(b"moov", b"udta", b"meta", b"ilst")
         except KeyError:
+            print("SAVE NEW")
             self.__save_new(fileobj, atoms, data, padding)
         else:
+            print("SAVE EXISTING")
             self.__save_existing(fileobj, atoms, path, data, padding)
 
     def __save_new(self, fileobj, atoms, ilst_data, padding_func):
@@ -436,8 +438,10 @@ class MP4Tags(DictProxy, Tags):
             path = atoms.path(b"moov", b"udta")
         except KeyError:
             path = atoms.path(b"moov")
+            
 
         offset = path[-1]._dataoffset
+        print("PATH", path[-1],offset)
 
         # ignoring some atom overhead... but we don't have padding left anyway
         # and padding_size is guaranteed to be less than zero
@@ -451,6 +455,7 @@ class MP4Tags(DictProxy, Tags):
         free = Atom.render(b"free", b"\x00" * new_padding)
         meta = Atom.render(b"meta", meta_data + free)
         if path[-1].name != b"udta":
+            #TODO: insert after trak, and not before it, ffprobe / ffmpeg misses out on the freeform values then
             # moov.udta not found -- create one
             data = Atom.render(b"udta", meta)
         else:
@@ -459,12 +464,16 @@ class MP4Tags(DictProxy, Tags):
         insert_bytes(fileobj, len(data), offset)
         fileobj.seek(offset)
         fileobj.write(data)
+        print("Update parents",path)
         self.__update_parents(fileobj, path, len(data))
         self.__update_offsets(fileobj, atoms, len(data), offset)
+        #write meta at the end
+        fileobj.write(meta)
 
     def __save_existing(self, fileobj, atoms, path, ilst_data, padding_func):
         # Replace the old ilst atom.
         ilst = path[-1]
+        print(ilst)
         offset = ilst.offset
         length = ilst.length
 
